@@ -1891,6 +1891,17 @@
     hitMeshes.forEach(function(m){ m.userData.ctrlRef=group; controlHitList.push(m); });
     controlGroup.add(group);
   }
+  // CONTROLS FIX (Dec 15, 2026 — Godfrey's approval; diagnosis SS7.3 item 8):
+  // the hit target must be what the eye sees. Disc+ring+label controls also
+  // carry an INVISIBLE backing plane spanning the whole visible pair, so a
+  // press anywhere on the button as seen — the glowing ring included — lands.
+  // The plane renders nothing (colour and depth writes off, opacity 0); it
+  // exists only for the raycast lists.
+  function makeHitBacking(w, h, y){
+    var m=new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({transparent:true, opacity:0, depthWrite:false, colorWrite:false, side:THREE.DoubleSide}));
+    m.position.y=y;
+    return m;
+  }
   // (i) two large turn arrows, raised to head height, swung wider
   // (~44° off centre) and pushed further out — at waist height near the
   // pedestal they projected onto the bottom-centre of the screen, where
@@ -1911,7 +1922,7 @@
     ringM.position.z=-0.04; ringM.renderOrder=7; grp.add(ringM);
     var ang=(isL?-44:44)*Math.PI/180;
     grp.position.set(Math.sin(ang)*4.0, 2.35, Math.cos(ang)*4.0);
-    registerControl(grp, {action:isL?'turnLeft':'turnRight', label:isL?'Turn Left arrow':'Turn Right arrow', dwellMs:2000, glow:ringM}, [plane]);
+    registerControl(grp, {action:isL?'turnLeft':'turnRight', label:isL?'Turn Left arrow':'Turn Right arrow', dwellMs:2000, glow:ringM}, [plane, makeHitBacking(1.3, 0.85, 0)]);
     billboards.push(grp);
   });
   // (ii) five labeled viewpoint orbs — four on the pedestal rim, Above as a floating perch orb
@@ -1921,7 +1932,7 @@
     var lab=makeLabelPlane(vd[1], 0.82, 0.27, 'rgba(6,24,42,0.92)', '#dff3ff'); lab.position.y=0.36; grp.add(lab);
     var rad=vd[2]*Math.PI/180;
     grp.position.set(Math.sin(rad)*vd[3], vd[4], Math.cos(rad)*vd[3]);
-    registerControl(grp, {action:'view-'+vd[0], label:vd[1].charAt(0)+vd[1].slice(1).toLowerCase()+' viewpoint orb', dwellMs:2000, glow:orb}, [orb]);
+    registerControl(grp, {action:'view-'+vd[0], label:vd[1].charAt(0)+vd[1].slice(1).toLowerCase()+' viewpoint orb', dwellMs:2000, glow:orb}, [orb, lab]);
     billboards.push(grp);
   });
   (function(){
@@ -1929,7 +1940,7 @@
     var orb=new THREE.Mesh(new THREE.SphereGeometry(0.17,20,16), new THREE.MeshBasicMaterial({color:0x67e8f9})); grp.add(orb);
     var lab=makeLabelPlane('ABOVE', 0.82, 0.27, 'rgba(6,24,42,0.92)', '#dff3ff'); lab.position.y=0.36; grp.add(lab);
     grp.position.set(0, 3.8, 1.5);
-    registerControl(grp, {action:'view-above', label:'Above viewpoint orb (fixed perch)', dwellMs:2000, glow:orb}, [orb]);
+    registerControl(grp, {action:'view-above', label:'Above viewpoint orb (fixed perch)', dwellMs:2000, glow:orb}, [orb, lab]);
     billboards.push(grp);
   })();
   // (iii) the HOME beacon — distinct amber octahedron, floating high at the
@@ -1954,7 +1965,7 @@
     var labObj=makeDynamicLabel(1.0,0.27); labObj.mesh.position.y=0.44; grp.add(labObj.mesh);
     teleportLabels.push({obj:labObj, sideName:td[1]});
     grp.position.set(Math.sin(rad)*4.3, 0.05, Math.cos(rad)*4.3);
-    registerControl(grp, {action:'teleport-'+td[0], label:td[1]+' stepping-stone', sideName:td[1], angleRad:rad, dwellMs:2000, glow:ring2}, [disc]);
+    registerControl(grp, {action:'teleport-'+td[0], label:td[1]+' stepping-stone', sideName:td[1], angleRad:rad, dwellMs:2000, glow:ring2}, [disc, labObj.mesh]);
     billboards.push(grp);
   });
   function updateTeleportLabels(){
@@ -2054,7 +2065,8 @@
     if(cfg.musicKey) data.musicKey=cfg.musicKey;
     if(cfg.dyn) data.isPlay=true;
     if(cfg.isStop) data.isStop=true;
-    registerControl(grp, data, [disc, lab]);
+    grp.add(makeHitBacking(Math.max((cfg.w||1.1)+0.3, 1.2), 0.95, -0.04));
+    registerControl(grp, data, [disc, lab, ringM, grp.children[grp.children.length-1]]);
     musicShelfControls.push({data:data, disc:disc, dyn:dynObj, lastTxt:null});
     billboards.push(grp);
     return grp;
@@ -2104,7 +2116,8 @@
     grp.position.set(cfg.x, cfg.y, cfg.z);
     var data={action:cfg.action, label:cfg.label, dwellMs:2000, glow:ringM};
     if(cfg.onlyScene){ data.onlyScene=cfg.onlyScene; grp.visible=false; sceneOnlyGroups.push(grp); }
-    registerControl(grp, data, [disc, lab]);
+    grp.add(makeHitBacking(Math.max((cfg.w||1.1)+0.3, 1.2), 0.95, -0.04));
+    registerControl(grp, data, [disc, lab, ringM, grp.children[grp.children.length-1]]);
     var rec={data:data, dyn:dynObj, disc:disc, lastTxt:null, kind:cfg.kind||''};
     dynSceneControls.push(rec);
     billboards.push(grp);
@@ -2127,6 +2140,8 @@
         if(rec.kind==='sound'){
           on = current==='queens'? !!guideSpeaking : !!ambNodes;
           txt = current==='queens'? (guideSpeaking? 'GUIDE — TAP TO STOP' : '🔊 GUIDE — TAP TO HEAR')
+            : current==='thoughtwalk'? '🔇 QUIET ROOM — NO SOUND BY DESIGN'
+            : (typeof soundStartFailed!=='undefined' && soundStartFailed && !ambNodes)? '⚠ SOUND — TAP AGAIN'
             : (ambNodes? '🔊 SCENE SOUND — ON' : '🔊 SCENE SOUND — OFF');
         }
         else if(rec.kind==='voldown'){ txt='VOL −'; }
@@ -2177,7 +2192,8 @@
     lab.material.depthTest=false; lab.renderOrder=7; lab.position.y=-0.26; grp.add(lab);
     grp.position.set(cfg.x, cfg.y, cfg.z);
     var data={action:cfg.action, label:cfg.label, dwellMs:2000, glow:ringM, beneathOnly:true};
-    registerControl(grp, data, [disc, lab]);
+    grp.add(makeHitBacking(Math.max((cfg.w||1.1)+0.3, 1.2), 0.95, -0.04));
+    registerControl(grp, data, [disc, lab, ringM, grp.children[grp.children.length-1]]);
     if(dynObj) descendDyn=dynObj;
     beneathControlGroups.push(grp);
     billboards.push(grp);
@@ -2321,7 +2337,8 @@
     lab.material.depthTest=false; lab.renderOrder=7; lab.position.y=-0.26; grp.add(lab);
     grp.position.set(cfg.x, cfg.y, cfg.z);
     var data={action:cfg.action, label:cfg.label, dwellMs:2000, glow:ringM, walkOnly:true};
-    registerControl(grp, data, [disc, lab]);
+    grp.add(makeHitBacking(Math.max((cfg.w||1.1)+0.3, 1.2), 0.95, -0.04));
+    registerControl(grp, data, [disc, lab, ringM, grp.children[grp.children.length-1]]);
     if(dynObj) walkNextDyn=dynObj;
     walkControlGroups.push(grp);
     billboards.push(grp);
@@ -2349,8 +2366,8 @@
   // screenshot: "too much stuff in my way"). The room now starts CLEAN:
   // every in-scene control above — turn arrows, viewpoint orbs,
   // stepping-stones, the music shelf, the sound/volume row, the scene
-  // steppers, the Beneath descent controls and the next-scene diamond —
-  // is hidden until this one small beacon is fired (tap at the pedestal,
+  // steppers and the Beneath descent controls — is hidden until this one
+  // small beacon is fired (tap at the pedestal,
   // gaze dwell in walk-inside, controller trigger in VR — the same three
   // paths as every other control). Firing it again — or 30 quiet seconds
   // passing — fades the set away. TWO things never hide: this beacon
@@ -2370,14 +2387,19 @@
     ringM.position.y=0.14; grp.add(ringM);
     controlsDyn=makeDynamicLabel(0.95,0.27); controlsDyn.mesh.material.depthTest=false; controlsDyn.mesh.renderOrder=7; controlsDyn.mesh.position.y=-0.24; grp.add(controlsDyn.mesh);
     grp.position.set(-2.65, 1.3, 2.55);
-    registerControl(grp, {action:'toggle-controls', label:'Controls beacon — summon or hide the in-scene controls', dwellMs:2000, glow:ringM}, [disc, controlsDyn.mesh]);
+    grp.add(makeHitBacking(1.4, 0.9, -0.05));
+    registerControl(grp, {action:'toggle-controls', label:'Controls beacon — summon or hide the in-scene controls', dwellMs:2000, glow:ringM}, [disc, controlsDyn.mesh, grp.children[grp.children.length-1]]);
     billboards.push(grp); controlsBeaconGrp=grp;
   })();
   var summonTimer=null;
   function armSummonTimer(){
     if(summonTimer){ clearTimeout(summonTimer); summonTimer=null; }
     if(!controlsSummoned) return;
-    summonTimer=setTimeout(function(){ setControlsSummoned(false,'auto-fade after 30 quiet seconds'); }, 30000);
+    // CONTROLS FIX (SS6.2): while presenting in VR the fade stretches to
+    // five minutes — a man reading a data wall, or lining up a careful
+    // aim, must not have his controls evaporate under his ray.
+    var inVR=false; try{ inVR=!!(renderer && renderer.xr && renderer.xr.isPresenting); }catch(e){}
+    summonTimer=setTimeout(function(){ setControlsSummoned(false, inVR? 'auto-fade after 5 quiet minutes in VR' : 'auto-fade after 30 quiet seconds'); }, inVR? 300000 : 30000);
   }
   function applyControlsVisibility(){
     controlGroup.children.forEach(function(g){
@@ -2386,7 +2408,7 @@
       if(d && (d.beneathOnly || d.onlyScene || d.walkOnly)) return; // scene-gated: their refresh functions own them (and now include the summoned state)
       g.visible=controlsSummoned;
     });
-    if(beacon){ beacon.visible=controlsSummoned; beaconRing.visible=controlsSummoned; }
+    if(beacon){ beacon.visible=true; beaconRing.visible=true; } // CONTROLS FIX (SS6.1): the next-scene diamond joins HOME and the Controls beacon as always-visible — the room's only scene exit must never share the 30-second fade
     var cf=holograms.campfire;
     if(cf && cf.userData.fireLabels) cf.userData.fireLabels.forEach(function(m){ m.visible = controlsSummoned || fireLabelPinned; });
     if(stage) stage.classList.toggle('controls-summoned', controlsSummoned);
@@ -2503,10 +2525,46 @@
       else { reticleLabelEl.style.display='inline-block'; reticleLabelEl.textContent=data.label+(p>0.02 && p<1? ' — hold your gaze…' : ' — walk-inside dwell: hold gaze ~2s to fire'); }
     }
   }
+  var hoveredCtrlData=null;
   function setControlHover(data, on){
     if(!data||!data.group) return;
+    if(on) hoveredCtrlData=data; else if(hoveredCtrlData===data) hoveredCtrlData=null;
     data.group.scale.setScalar(on? 1.16 : 1);
     if(data.glow && data.glow.material && data.glow.material.color) data.glow.material.color.setHex(on? 0xffffff : (data.glowColor!=null? data.glowColor : 0x22d3ee));
+  }
+  // CONTROLS FIX (SS7.3 item 9): a press must be PERCEIVABLE where the
+  // wearer stands. A fired control pulses and clicks softly (the gentle-
+  // sound law: one short, quiet blip, only when audio is already running);
+  // a press that lands on NOTHING flashes the Controls beacon amber, so a
+  // miss is information, never silence.
+  function softClick(){
+    try{
+      if(!AC || AC.state!=='running') return;
+      var m=ensureMaster(); if(!m) return;
+      var o=AC.createOscillator(), gn=AC.createGain(), t0=AC.currentTime;
+      o.type='sine'; o.frequency.value=1250;
+      gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(0.045, t0+0.008); gn.gain.exponentialRampToValueAtTime(0.0001, t0+0.07);
+      o.connect(gn); gn.connect(m); o.start(t0); o.stop(t0+0.09);
+    }catch(e){}
+  }
+  function pulseControl(data){
+    if(!data || !data.group) return;
+    try{
+      var g=data.group; g.scale.setScalar(1.24);
+      if(data.glow && data.glow.material && data.glow.material.color) data.glow.material.color.setHex(0xffffff);
+      setTimeout(function(){ try{ g.scale.setScalar(hoveredCtrlData===data? 1.16 : 1); if(data.glow && data.glow.material && data.glow.material.color && hoveredCtrlData!==data) data.glow.material.color.setHex(data.glowColor!=null? data.glowColor : 0x22d3ee); }catch(e){} }, 170);
+    }catch(e){}
+    softClick();
+  }
+  function flashMissBeacon(){
+    try{
+      logEvent('tap','Trigger press landed on nothing — the Controls beacon flashed amber so the miss is visible, not silent. The laser line shows the aim; the control glowing white under it is the one a press will fire.');
+      if(!controlsBeaconGrp || !controlsBeaconGrp.userData.ctrl) return;
+      var d=controlsBeaconGrp.userData.ctrl;
+      if(d.glow && d.glow.material && d.glow.material.color){ d.glow.material.color.setHex(0xff7847); setTimeout(function(){ try{ if(hoveredCtrlData!==d) d.glow.material.color.setHex(d.glowColor!=null? d.glowColor : 0x67e8f9); }catch(e){} }, 260); }
+      controlsBeaconGrp.scale.setScalar(1.3);
+      setTimeout(function(){ try{ controlsBeaconGrp.scale.setScalar(hoveredCtrlData===d? 1.16 : 1); }catch(e){} }, 260);
+    }catch(e){}
   }
   function centerControlHit(){
     raycaster.setFromCamera({x:0, y:0}, camera);
@@ -2514,7 +2572,8 @@
     var ah=firstActiveControlHit(hits);
     if(!ah) return null;
     var hh=holograms[current]? raycaster.intersectObject(holograms[current], true) : [];
-    if(hh.length && hh[0].distance < ah.distance-0.05) return null; // the hologram itself is in the way — the control is not really targeted
+    var ahData=(ah.object.userData.ctrlRef && ah.object.userData.ctrlRef.userData.ctrl) || null;
+    if(hh.length && hh[0].distance < ah.distance-0.05 && !(ahData && (ahData.action==='toggle-controls' || ahData.action==='home'))) return null; // the hologram itself is in the way — the control is not really targeted (CONTROLS FIX SS6.4: the two safety controls — the Controls beacon and HOME — are exempt, so the summon and the way home stay reachable even with the diorama centred)
     return ah.object.userData.ctrlRef||null;
   }
   function jumpFade(){
@@ -2566,6 +2625,7 @@
     else if(a==='mute') toggleMute(source);
     else if(a==='spin'){ spinning=!spinning; paintSpin(); logEvent('tap',(spinning?'Resume spin':'Pause spin')+' — '+(source||'in-scene control')+': the turntable is now '+(spinning?'turning':'still')+', and the page Pause spin button shows the same state.'); }
     else if(a==='show-play'){ if(current==='lucerne'){ toggleVideo(true); logEvent('tap','Play the show — '+(source||'in-scene control')+': the Newscapes footage '+(showVideo && !showVideo.paused? 'is playing (the one-source rule stopped everything else first)':'is paused')+'. The page Play the show button shows the same state.'); } }
+    pulseControl(data); // CONTROLS FIX (SS7.3 item 9): every fired control answers in the room — a pulse and a soft click
     if(controlsSummoned && a!=='toggle-controls') armSummonTimer(); // working the controls keeps them up; 30 quiet seconds fades them away
     updateAgentReport();
   }
@@ -2627,7 +2687,7 @@
       var ch=rc.intersectObjects(controlHitList, false);
       var ahC=firstActiveControlHit(ch);
       if(ahC){ var g=ahC.object.userData.ctrlRef; if(g && g.userData.ctrl){ activateInSceneControl(g.userData.ctrl,'controller trigger'); return true; } }
-      var hs=((holograms[current].userData.hotspots)||[]).concat(controlsSummoned? [beacon] : []);
+      var hs=((holograms[current].userData.hotspots)||[]).concat([beacon]); // CONTROLS FIX (SS6.1): the diamond never hides, so it is always in the raycast list
       var hh=rc.intersectObjects(hs, true);
       if(hh.length){ var o=hh[0].object;
         if(o.userData.isBeacon || (o.parent && o.parent.userData.isBeacon)){ nextScene(); return true; }
@@ -2635,6 +2695,74 @@
         if(ref){ var d=ref.userData.hot; d.obj=ref; showHotspot(d); return true; } }
       return false;
     }catch(e){ return false; }
+  }
+  // ---------- CONTROLS FIX (SS7.3 item 7): a visible laser + hover in VR ----------
+  // The select ray used to exist only as maths inside controllerSelect():
+  // the wearer aimed blind, hover highlighting was driven only by the
+  // gaze-dwell path (which stands down while presenting), and a miss said
+  // nothing at all. Now every controller gets a drawn ray built from the
+  // SAME maths controllerSelect() fires on — pose from targetRaySpace
+  // against the session reference space — shortened to the first control
+  // it touches, with a dot on the touch point; and a per-frame hover pass
+  // runs the SAME controlHitList raycast and feeds the existing
+  // setControlHover(), so the control glowing white is exactly the one a
+  // trigger press would fire. Nothing here can fire a control by itself:
+  // looking still never activates — the trigger remains the only path in
+  // VR, and music still waits for a press. The rays are children of the
+  // scene root and their endpoints are converted with worldToLocal, so
+  // the chamber's VR offset (scene.position) never pulls them off the
+  // hands. No artificial downward tilt is added: the drawn ray IS the
+  // select ray, so the picture can never lie about the aim.
+  var vrRayLines=[], vrHoverData=null;
+  function makeVRRay(){
+    var geo=new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+    var line=new THREE.Line(geo, new THREE.LineBasicMaterial({color:0x67e8f9, transparent:true, opacity:0.55}));
+    line.frustumCulled=false; line.visible=false; scene.add(line);
+    var dot=new THREE.Mesh(new THREE.SphereGeometry(0.02,10,8), new THREE.MeshBasicMaterial({color:0x67e8f9, transparent:true, opacity:0.9}));
+    dot.visible=false; scene.add(dot);
+    return {line:line, dot:dot};
+  }
+  function hideVRRays(){
+    vrRayLines.forEach(function(r){ r.line.visible=false; r.dot.visible=false; });
+    if(vrHoverData){ setControlHover(vrHoverData,false); vrHoverData=null; }
+  }
+  function updateVRHover(frame){
+    if(!renderer.xr.isPresenting || !frame || !xrSession){ if(vrRayLines.length) hideVRRays(); return; }
+    var refSpace=null; try{ refSpace=renderer.xr.getReferenceSpace(); }catch(e){}
+    if(!refSpace){ hideVRRays(); return; }
+    var sources=[]; try{ xrSession.inputSources.forEach(function(s){ if(s && s.targetRaySpace) sources.push(s); }); }catch(e){}
+    var hoveredNow=null;
+    for(var si=0; si<2; si++){
+      if(!vrRayLines[si]) vrRayLines[si]=makeVRRay();
+      var ray=vrRayLines[si], src=sources[si];
+      if(!src){ ray.line.visible=false; ray.dot.visible=false; continue; }
+      var pose=null; try{ pose=frame.getPose(src.targetRaySpace, refSpace); }catch(e){}
+      if(!pose){ ray.line.visible=false; ray.dot.visible=false; continue; }
+      var tp=pose.transform;
+      var origin=new THREE.Vector3(tp.position.x, tp.position.y, tp.position.z);
+      var quat=new THREE.Quaternion(tp.orientation.x, tp.orientation.y, tp.orientation.z, tp.orientation.w);
+      var dir=new THREE.Vector3(0,0,-1).applyQuaternion(quat);
+      var rc=new THREE.Raycaster(origin, dir, 0, 30);
+      var ah=firstActiveControlHit(rc.intersectObjects(controlHitList, false));
+      var end, hitData=null;
+      if(ah){ end=origin.clone().add(dir.clone().multiplyScalar(ah.distance)); hitData=(ah.object.userData.ctrlRef && ah.object.userData.ctrlRef.userData.ctrl) || null; }
+      else end=origin.clone().add(dir.clone().multiplyScalar(7));
+      var pA=scene.worldToLocal(origin.clone()), pB=scene.worldToLocal(end.clone());
+      var posAttr=ray.line.geometry.attributes.position;
+      posAttr.setXYZ(0, pA.x, pA.y, pA.z); posAttr.setXYZ(1, pB.x, pB.y, pB.z); posAttr.needsUpdate=true;
+      ray.line.visible=true;
+      ray.line.material.opacity= hitData? 0.95 : 0.5;
+      ray.line.material.color.setHex(hitData? 0xffffff : 0x67e8f9);
+      if(ah){ ray.dot.position.copy(pB); ray.dot.visible=true; }
+      else ray.dot.visible=false;
+      if(hitData && !hoveredNow) hoveredNow=hitData;
+    }
+    if(hoveredNow!==vrHoverData){
+      if(vrHoverData) setControlHover(vrHoverData,false);
+      vrHoverData=hoveredNow;
+      if(vrHoverData) setControlHover(vrHoverData,true);
+    }
   }
 
   // ---------- UI wiring ----------
@@ -2829,6 +2957,7 @@
     if(guitarTimer){ clearInterval(guitarTimer); guitarTimer=null; }
     if(ambNodes){ ambNodes.forEach(function(n){ try{ if(n.stop) n.stop(); if(n.disconnect) n.disconnect(); }catch(e){} }); ambNodes=null; }
     guitarBus=null;
+    soundStartFailed=false;
     if(activeVoices!==0){ activeVoices=0; }
     shelfSynthActive=false; lastAmbientKind=null;
     refreshSoundReport();
@@ -2839,7 +2968,7 @@
   function startAmbient(kind){
     try{
       if(!AC) AC=new (window.AudioContext||window.webkitAudioContext)();
-      if(AC.state==='suspended') AC.resume();
+      if(AC.state==='suspended'){ var rpAC=AC.resume(); if(rpAC && rpAC.catch) rpAC.catch(function(){ /* a context the browser keeps suspended is retried on the next press; toggleAmbient flags the in-scene control TAP AGAIN when a start did not take */ }); }
       ensureMaster();
       stopAmbient(); // stop-before-start: the one engine is fully dead before the new one is built
       stopMusicFile('scene sound starting'); // one source at a time: a playing recording yields to the scene sound
@@ -2981,9 +3110,15 @@
   }
 
   var AMBIENT_KIND={ guitar:'pluck', earth:'space', house:'hum', lake:'lake', rain:'rain', campfire:'fire', lucerne:'wind', beneath:'wind' };
+  var soundStartFailed=false;
   function toggleAmbient(){
     if(ambNodes){ var vBefore=activeVoices; stopAmbient(); logEvent('tap','Sound pressed — the scene sound stopped. Guitar voices at stop: '+vBefore+' → now 0. One engine, fully stopped.'); return; }
-    var k=AMBIENT_KIND[current]; if(k){ startAmbient(k); logEvent(ambNodes?'ok':'bad', ambNodes? 'Sound pressed — scene sound is playing. Single audio engine (generation '+engineGen+'); active guitar voices right now: '+activeVoices+'.':'Sound pressed, but audio could not start in this browser.'); }
+    var k=AMBIENT_KIND[current];
+    if(!k){ logEvent('tap','Sound pressed — this scene has no scene sound by design (Thought Vision — The Walk is a quiet room), so nothing started and nothing is broken. The control itself says so in the room: QUIET ROOM — NO SOUND BY DESIGN.'); return; }
+    startAmbient(k);
+    soundStartFailed=!ambNodes;
+    refreshSceneControlLabels();
+    logEvent(ambNodes?'ok':'bad', ambNodes? 'Sound pressed — scene sound is playing. Single audio engine (generation '+engineGen+'); active guitar voices right now: '+activeVoices+'.':'Sound pressed, but audio could not start in this browser — the SCENE SOUND control in the room now reads TAP AGAIN, so the failure shows where you stand, not only in this page log.');
   }
   soundBtn.addEventListener('click', function(){
     if(current==='queens'){ speakGuide(); return; }
@@ -3063,7 +3198,7 @@
     musicResumeKey=null;
     el.volume = (masterMuted||checkSilent)? 0 : masterVol; el.muted = !!checkSilent;
     var pr=el.play();
-    if(pr && pr.catch) pr.catch(function(){ logEvent('bad','Music shelf: this browser held "'+info.title+'" until a direct tap on Play — the track is loaded and on the deck.'); });
+    if(pr && pr.catch) pr.catch(function(){ logEvent('bad','Music shelf: this browser held "'+info.title+'" until a direct tap on Play — the track is loaded and on the deck.'); if(el.paused && musicFileEl===el){ musicFileEl=null; musicFileKey=null; musicResumeKey=key; refreshSoundReport(); updateMusicUI(); updateAgentReport(); } });
     if(resuming) logEvent('ok','Music shelf — "'+info.title+'" RESUMED at '+el.currentTime.toFixed(0)+' seconds — Pause held its place; the song did NOT restart from the top.');
     agentSoundText='Playing — "'+info.title+'" (your recording) · from the music shelf · started '+TRACK_CAUSES[cause]+' · a file, so no synthesized voices are counted';
     logEvent('ok','Track start — "'+info.title+'" (your recording) is playing · cause: '+TRACK_CAUSES[cause]+'. One source at a time: the scene sound is off.');
@@ -3771,7 +3906,7 @@
   } else {
     navigator.xr.isSessionSupported('immersive-vr').then(function(ok){
       vrSupported=ok;
-      if(ok){ vrMsg((needsStandaloneEscape()? escapeLeadText() : '')+'Headset browser detected — Enter VR steps you inside: tap the large Enter VR button, put the headset on, and look around. Gaze at a glowing marker and press the trigger for its story and honesty label; gaze at the cyan diamond to change scenes.'); logEvent('ok','Headset check: immersive VR is available on this device — Enter VR is live.'); applyGearPresentation(); }
+      if(ok){ vrMsg((needsStandaloneEscape()? escapeLeadText() : '')+'Headset browser detected — Enter VR steps you inside: tap the large Enter VR button, put the headset on, and look around. Aim the controller\'s laser line at a glowing marker and press the trigger for its story and honesty label; aim at the cyan diamond and press the trigger to change scenes. The control glowing white under the laser is the one a press will fire.'); logEvent('ok','Headset check: immersive VR is available on this device — Enter VR is live.'); applyGearPresentation(); }
       else { vrBtn.disabled=false; vrBtn.removeAttribute('aria-disabled'); vrBtn.removeAttribute('disabled');
         vrMsg((needsStandaloneEscape()? escapeLeadText() : '')+'This browser supports WebXR but reports no immersive headset session available here. Measured here: '+xrEnvReport()+' Press Enter VR anyway: the chamber will say exactly what happened — and will NOT open walk-inside unless you press Step Inside yourself.');
         logEvent('bad','Headset check: WebXR is present but reports no immersive session available here. '+xrEnvReport()+' Enter VR stays pressable and will answer.'); }
@@ -3789,9 +3924,9 @@
       renderer.xr.setReferenceSpaceType(refType);
       logEvent('ok','Headset granted reference space: '+refType+(feats.length? ' (features granted: '+feats.join(', ')+')':'')+'.');
     }catch(e){ try{ renderer.xr.setReferenceSpaceType('local'); }catch(e2){} }
-    session.addEventListener('select', function(ev){ logEvent('tap','Controller trigger pressed inside VR.'); if(!controllerSelect(ev)) gazeSelect(); });
+    session.addEventListener('select', function(ev){ logEvent('tap','Controller trigger pressed inside VR.'); if(controlsSummoned) armSummonTimer(); var fired=false; try{ fired=controllerSelect(ev); }catch(e){} if(!fired){ try{ fired=gazeSelect(); }catch(e){} } if(!fired) flashMissBeacon(); });
     session.addEventListener('squeezestart', function(){ logEvent('tap','Controller squeeze pressed inside VR — taking you home.'); returnToPedestal('controller squeeze'); });
-    session.addEventListener('end', function(){ xrSession=null; vrBaseSpace=null; vrYaw=0; vrPitch=0; vrLift=0; scene.position.set(0,0,0); lastModeBadge=''; updateModeBadge(); vrMsg('VR session ended — welcome back to the flat view.'); logEvent('ok','VR session ended — back to the flat view. The mode badge is back to the flat mode.'); showToast('Welcome back','The VR session ended. The chamber is in the flat view again.', true); });
+    session.addEventListener('end', function(){ xrSession=null; vrBaseSpace=null; vrYaw=0; vrPitch=0; vrLift=0; scene.position.set(0,0,0); hideVRRays(); lastModeBadge=''; updateModeBadge(); vrMsg('VR session ended — welcome back to the flat view.'); logEvent('ok','VR session ended — back to the flat view. The mode badge is back to the flat mode.'); showToast('Welcome back','The VR session ended. The chamber is in the flat view again.', true); });
     // The session exists now, so user-activation no longer matters: make the
     // GL context XR-compatible here (best effort — three.js also tries
     // inside setSession) instead of awaiting it before the session request,
@@ -3881,12 +4016,13 @@
     var ch0=raycaster.intersectObjects(controlHitList, false);
     var ah0=firstActiveControlHit(ch0);
     if(ah0){
+      var cg0=ah0.object.userData.ctrlRef;
+      var cd0=(cg0 && cg0.userData.ctrl) || null;
       var hhC=holograms[current]? raycaster.intersectObject(holograms[current], true) : [];
-      if(!(hhC.length && hhC[0].distance < ah0.distance-0.05)){
-        var cg0=ah0.object.userData.ctrlRef; if(cg0 && cg0.userData.ctrl){ activateInSceneControl(cg0.userData.ctrl, srcTag||'tap on the control itself'); return true; }
-      }
+      var vetoed = hhC.length && hhC[0].distance < ah0.distance-0.05 && !(cd0 && (cd0.action==='toggle-controls' || cd0.action==='home')); // CONTROLS FIX (SS6.4): the hologram's occlusion veto never applies to the Controls beacon or HOME — the summon and the way home stay reachable
+      if(!vetoed && cd0){ activateInSceneControl(cd0, srcTag||'tap on the control itself'); return true; }
     }
-    var targets=controlsSummoned? [beacon] : [];
+    var targets=[beacon]; // CONTROLS FIX (SS6.1): the next-scene diamond is always visible now, so it is always a target too
     var hs=holograms[current].userData.hotspots||[];
     hs.forEach(function(m){ targets.push(m); });
     var hits=raycaster.intersectObjects(targets, true);
@@ -3899,7 +4035,7 @@
     if(ref){ var d=ref.userData.hot; d.obj=ref; showHotspot(d); return true; }
     return false;
   }
-  function gazeSelect(){ pickAt(0,0,'VR gaze + trigger'); }
+  function gazeSelect(){ return pickAt(0,0,'VR gaze + trigger'); }
 
   // ---------- VIEW sensing: the agents' eyes, run a few times a second ----------
   // Raycast from the exact centre of the camera's view — the same ray the
@@ -3921,7 +4057,7 @@
     }
     // 1 — markers + beacon (they win only if they are the nearest hit —
     // a marker hidden behind the hologram body must not be reported)
-    var targets=controlsSummoned? [beacon] : [];
+    var targets=[beacon]; // CONTROLS FIX (SS6.1): the next-scene diamond is always visible now, so it is always a target too
     var hs=(holograms[current] && holograms[current].userData.hotspots)||[];
     hs.forEach(function(m){ targets.push(m); });
     var hits=raycaster.intersectObjects(targets, true);
@@ -4192,7 +4328,7 @@
 
   // ---------- loop (setAnimationLoop so the same loop drives WebXR) ----------
   var lastNow=performance.now();
-  function tick(){
+  function tick(nowArg, xrFrame){
     try{
       var now=performance.now();
       var dt=Math.min((now-lastNow)/1000,0.05); lastNow=now; var t=now/1000;
@@ -4261,6 +4397,7 @@
       else if(circlingHologram){ vrYaw += dt*0.55; vrApplyOffset(); } // in true VR the same circle turns you through the offset reference space (same rate, same direction convention as the snap turns) — Circle no longer goes silent while presenting
       if(!renderer.xr.isPresenting) controls.update();
       updateInSceneDwell(now);
+      updateVRHover(xrFrame); // CONTROLS FIX: the laser + hover pass — stands down by itself whenever no VR session is presenting
       // dormant true-VR input polling — runs only while an immersive-vr session is presenting:
       // capture the base reference space once, then thumbstick-X flicks (latch at ±0.7, re-arm below 0.3) fire the same 40° snap turn
       if(renderer.xr.isPresenting){
@@ -4294,7 +4431,7 @@
     }
   })();
   buildHotList();
-  logEvent('ok','Chamber loaded — '+ORDER.length+' holograms ready, starting on '+INFO[current].name+'. Every press from here is logged below. The room starts clean — the full in-scene control set waits behind the one small Controls beacon, and the amber HOME beacon is always showing. Copy: '+copyReportText());
+  logEvent('ok','Chamber loaded — '+ORDER.length+' holograms ready, starting on '+INFO[current].name+'. Every press from here is logged below. The room starts clean — the full in-scene control set waits behind the one small Controls beacon, and the amber HOME beacon and the cyan next-scene diamond are always showing. Copy: '+copyReportText());
   updateModeBadge();
   // the landing scene's footage plate starts the way the fire plate does
   // when Campfire is selected — silent scene content, not a sound start;
