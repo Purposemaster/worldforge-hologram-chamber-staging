@@ -2700,62 +2700,87 @@
   // The select ray used to exist only as maths inside controllerSelect():
   // the wearer aimed blind, hover highlighting was driven only by the
   // gaze-dwell path (which stands down while presenting), and a miss said
-  // nothing at all. Now every controller gets a drawn ray built from the
+  // nothing at all. The first fix pass drew that ray as a THREE.Line —
+  // and Godfrey's in-headset trial of the staging build (Dec 15) reported
+  // it NOT visible. The diagnosis (chamber-laser-debug-2026-12-15.md)
+  // proved the maths exact — pose, reference space, and the worldToLocal
+  // compensation for the chamber's VR offset all check out to 0.0000 m —
+  // but a THREE.Line is ONE physical pixel wide (WebGL ignores linewidth)
+  // at half opacity in the room's own cyan: on the Quest's displays that
+  // is a hair, not a laser, and the only 3D part (the dot) appeared only
+  // on a hit. So the beam is now real geometry, on the same transform
+  // path as everything else in the room the wearer CAN see: a tapered
+  // cylinder per controller, additive near-white material with the depth
+  // test OFF and a top render order, so it is thick, bright, and can
+  // never hide behind the hologram; a glow ball marks the hand end, and
+  // the touch dot still appears only on a hit. The beam is built from the
   // SAME maths controllerSelect() fires on — pose from targetRaySpace
   // against the session reference space — shortened to the first control
-  // it touches, with a dot on the touch point; and a per-frame hover pass
-  // runs the SAME controlHitList raycast and feeds the existing
-  // setControlHover(), so the control glowing white is exactly the one a
-  // trigger press would fire. Nothing here can fire a control by itself:
-  // looking still never activates — the trigger remains the only path in
-  // VR, and music still waits for a press. The rays are children of the
-  // scene root and their endpoints are converted with worldToLocal, so
-  // the chamber's VR offset (scene.position) never pulls them off the
-  // hands. No artificial downward tilt is added: the drawn ray IS the
-  // select ray, so the picture can never lie about the aim.
-  var vrRayLines=[], vrHoverData=null;
-  function makeVRRay(){
-    var geo=new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
-    var line=new THREE.Line(geo, new THREE.LineBasicMaterial({color:0x67e8f9, transparent:true, opacity:0.55}));
-    line.frustumCulled=false; line.visible=false; scene.add(line);
-    var dot=new THREE.Mesh(new THREE.SphereGeometry(0.02,10,8), new THREE.MeshBasicMaterial({color:0x67e8f9, transparent:true, opacity:0.9}));
-    dot.visible=false; scene.add(dot);
-    return {line:line, dot:dot};
+  // it touches; and the hover pass runs the SAME controlHitList raycast
+  // and feeds the existing setControlHover(), so the control glowing
+  // white is exactly the one a trigger press would fire. Nothing here can
+  // fire a control by itself: looking still never activates — the
+  // trigger remains the only path in VR, and music still waits for a
+  // press. Robustness, so the beam cannot silently stand down: the
+  // session is taken from the page's variable OR the renderer, the frame
+  // falls back to the last frame the headset actually delivered (loop or
+  // select event), and a transient tracking loss keeps the last beam
+  // instead of blinking out — beams hide only when no session is
+  // presenting. The scene offset is translation-only, so the pose
+  // quaternion aims the beam unchanged; only its root position is
+  // converted with worldToLocal. No artificial downward tilt: the drawn
+  // beam IS the select ray, so the picture can never lie about the aim.
+  var vrRayLines=[], vrHoverData=null, vrLastFrame=null;
+  function makeVRBeam(){
+    var grp=new THREE.Group();
+    var bGeo=new THREE.CylinderGeometry(0.45,1,1,12,1,true);
+    bGeo.translate(0,0.5,0); bGeo.rotateX(-Math.PI/2); // unit beam spanning z in [-1,0]; fat end at the hand, thin end at the tip
+    var beam=new THREE.Mesh(bGeo, new THREE.MeshBasicMaterial({color:0xeafcff, transparent:true, opacity:0.85, blending:THREE.AdditiveBlending, depthTest:false, depthWrite:false, side:THREE.DoubleSide}));
+    beam.frustumCulled=false; beam.renderOrder=999; grp.add(beam);
+    var tip=new THREE.Mesh(new THREE.SphereGeometry(0.011,12,10), new THREE.MeshBasicMaterial({color:0xeafcff, transparent:true, opacity:0.95, blending:THREE.AdditiveBlending, depthTest:false, depthWrite:false}));
+    tip.frustumCulled=false; tip.renderOrder=999; grp.add(tip);
+    var dot=new THREE.Mesh(new THREE.SphereGeometry(0.03,12,10), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.95, blending:THREE.AdditiveBlending, depthTest:false, depthWrite:false}));
+    dot.frustumCulled=false; dot.renderOrder=1000; dot.visible=false; grp.add(dot);
+    grp.visible=false; scene.add(grp);
+    return {grp:grp, beam:beam, tip:tip, dot:dot};
   }
   function hideVRRays(){
-    vrRayLines.forEach(function(r){ r.line.visible=false; r.dot.visible=false; });
+    vrRayLines.forEach(function(r){ r.grp.visible=false; r.dot.visible=false; });
     if(vrHoverData){ setControlHover(vrHoverData,false); vrHoverData=null; }
   }
   function updateVRHover(frame){
-    if(!renderer.xr.isPresenting || !frame || !xrSession){ if(vrRayLines.length) hideVRRays(); return; }
+    var sess=xrSession; try{ if(!sess && renderer.xr.getSession) sess=renderer.xr.getSession(); }catch(e){}
+    if(!renderer.xr.isPresenting || !sess){ if(vrRayLines.length) hideVRRays(); return; }
+    if(frame) vrLastFrame=frame; else frame=vrLastFrame;
+    if(!frame) return; // no frame delivered yet — nothing to aim from; the beams stay as they are
     var refSpace=null; try{ refSpace=renderer.xr.getReferenceSpace(); }catch(e){}
-    if(!refSpace){ hideVRRays(); return; }
-    var sources=[]; try{ xrSession.inputSources.forEach(function(s){ if(s && s.targetRaySpace) sources.push(s); }); }catch(e){}
+    if(!refSpace) return;
+    var sources=[]; try{ sess.inputSources.forEach(function(s){ if(s && s.targetRaySpace) sources.push(s); }); }catch(e){}
     var hoveredNow=null;
     for(var si=0; si<2; si++){
-      if(!vrRayLines[si]) vrRayLines[si]=makeVRRay();
+      if(!vrRayLines[si]) vrRayLines[si]=makeVRBeam();
       var ray=vrRayLines[si], src=sources[si];
-      if(!src){ ray.line.visible=false; ray.dot.visible=false; continue; }
+      if(!src) continue; // controller absent this frame: leave its beam as it was — session end hides them all
       var pose=null; try{ pose=frame.getPose(src.targetRaySpace, refSpace); }catch(e){}
-      if(!pose){ ray.line.visible=false; ray.dot.visible=false; continue; }
+      if(!pose) continue; // transient tracking loss: keep the last beam rather than blinking out
       var tp=pose.transform;
       var origin=new THREE.Vector3(tp.position.x, tp.position.y, tp.position.z);
       var quat=new THREE.Quaternion(tp.orientation.x, tp.orientation.y, tp.orientation.z, tp.orientation.w);
       var dir=new THREE.Vector3(0,0,-1).applyQuaternion(quat);
       var rc=new THREE.Raycaster(origin, dir, 0, 30);
       var ah=firstActiveControlHit(rc.intersectObjects(controlHitList, false));
-      var end, hitData=null;
-      if(ah){ end=origin.clone().add(dir.clone().multiplyScalar(ah.distance)); hitData=(ah.object.userData.ctrlRef && ah.object.userData.ctrlRef.userData.ctrl) || null; }
-      else end=origin.clone().add(dir.clone().multiplyScalar(7));
-      var pA=scene.worldToLocal(origin.clone()), pB=scene.worldToLocal(end.clone());
-      var posAttr=ray.line.geometry.attributes.position;
-      posAttr.setXYZ(0, pA.x, pA.y, pA.z); posAttr.setXYZ(1, pB.x, pB.y, pB.z); posAttr.needsUpdate=true;
-      ray.line.visible=true;
-      ray.line.material.opacity= hitData? 0.95 : 0.5;
-      ray.line.material.color.setHex(hitData? 0xffffff : 0x67e8f9);
-      if(ah){ ray.dot.position.copy(pB); ray.dot.visible=true; }
+      var len=7, hitData=null;
+      if(ah){ len=Math.max(ah.distance,0.05); hitData=(ah.object.userData.ctrlRef && ah.object.userData.ctrlRef.userData.ctrl) || null; }
+      ray.grp.position.copy(scene.worldToLocal(origin.clone()));
+      ray.grp.quaternion.copy(quat); // the scene offset is translation-only, so the pose orientation aims the beam unchanged
+      var thick= hitData? 0.0048 : 0.0032;
+      ray.beam.scale.set(thick, thick, len);
+      ray.beam.material.opacity= hitData? 1 : 0.85;
+      ray.beam.material.color.setHex(hitData? 0xffffff : 0xeafcff);
+      ray.tip.material.color.setHex(hitData? 0xffffff : 0xeafcff);
+      if(ah){ ray.dot.position.set(0,0,-len); ray.dot.visible=true; }
       else ray.dot.visible=false;
+      ray.grp.visible=true;
       if(hitData && !hoveredNow) hoveredNow=hitData;
     }
     if(hoveredNow!==vrHoverData){
@@ -3924,7 +3949,7 @@
       renderer.xr.setReferenceSpaceType(refType);
       logEvent('ok','Headset granted reference space: '+refType+(feats.length? ' (features granted: '+feats.join(', ')+')':'')+'.');
     }catch(e){ try{ renderer.xr.setReferenceSpaceType('local'); }catch(e2){} }
-    session.addEventListener('select', function(ev){ logEvent('tap','Controller trigger pressed inside VR.'); if(controlsSummoned) armSummonTimer(); var fired=false; try{ fired=controllerSelect(ev); }catch(e){} if(!fired){ try{ fired=gazeSelect(); }catch(e){} } if(!fired) flashMissBeacon(); });
+    session.addEventListener('select', function(ev){ vrLastFrame=ev.frame||vrLastFrame; logEvent('tap','Controller trigger pressed inside VR.'); if(controlsSummoned) armSummonTimer(); var fired=false; try{ fired=controllerSelect(ev); }catch(e){} if(!fired){ try{ fired=gazeSelect(); }catch(e){} } if(!fired) flashMissBeacon(); });
     session.addEventListener('squeezestart', function(){ logEvent('tap','Controller squeeze pressed inside VR — taking you home.'); returnToPedestal('controller squeeze'); });
     session.addEventListener('end', function(){ xrSession=null; vrBaseSpace=null; vrYaw=0; vrPitch=0; vrLift=0; scene.position.set(0,0,0); hideVRRays(); lastModeBadge=''; updateModeBadge(); vrMsg('VR session ended — welcome back to the flat view.'); logEvent('ok','VR session ended — back to the flat view. The mode badge is back to the flat mode.'); showToast('Welcome back','The VR session ended. The chamber is in the flat view again.', true); });
     // The session exists now, so user-activation no longer matters: make the
