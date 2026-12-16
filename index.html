@@ -2748,21 +2748,36 @@
     vrRayLines.forEach(function(r){ r.grp.visible=false; r.dot.visible=false; });
     if(vrHoverData){ setControlHover(vrHoverData,false); vrHoverData=null; }
   }
+  // ---------- BEAM DIAGNOSTIC v3 (staging only, Dec 15, 2026) ----------
+  // Godfrey's second in-headset trial of the beam build (v2, the tapered
+  // cylinder) STILL showed no beam, so this pass stops changing geometry
+  // blind: the hover pass now RECORDS, every frame, which branch it took
+  // and what it saw, and vrDiagLogTick() below prints that state into
+  // this same chamber log for the first seconds of a session — readable
+  // in the headset panel and in any snapshot of the page. Diagnostic
+  // only: nothing here changes what the pass does.
+  var vrDiag={branch:'pass has not run yet', presenting:false, sessVar:false, sessAny:false, refSpace:false, sources:[], slots:['slot0: —','slot1: —'], poseOk:[false,false], beamVis:[false,false], beamPos:['—','—'], when:0};
+  var vrDiagSessionStart=0, vrDiagLastLog=0;
+  function vrDiagRound(v){ return Math.round(v*100)/100; }
   function updateVRHover(frame){
     var sess=xrSession; try{ if(!sess && renderer.xr.getSession) sess=renderer.xr.getSession(); }catch(e){}
-    if(!renderer.xr.isPresenting || !sess){ if(vrRayLines.length) hideVRRays(); return; }
+    vrDiag.presenting=!!renderer.xr.isPresenting; vrDiag.sessVar=!!xrSession; vrDiag.sessAny=!!sess; vrDiag.when=performance.now();
+    if(!renderer.xr.isPresenting || !sess){ vrDiag.branch= !renderer.xr.isPresenting? 'STOOD DOWN — renderer.xr.isPresenting is false' : 'STOOD DOWN — presenting, but no session object (page variable empty AND renderer has none)'; if(vrRayLines.length) hideVRRays(); return; }
     if(frame) vrLastFrame=frame; else frame=vrLastFrame;
-    if(!frame) return; // no frame delivered yet — nothing to aim from; the beams stay as they are
+    if(!frame){ vrDiag.branch='STOOD DOWN — no frame: the loop passed none and no earlier frame (loop or trigger event) was stashed'; return; } // no frame delivered yet — nothing to aim from; the beams stay as they are
     var refSpace=null; try{ refSpace=renderer.xr.getReferenceSpace(); }catch(e){}
-    if(!refSpace) return;
+    vrDiag.refSpace=!!refSpace;
+    if(!refSpace){ vrDiag.branch='STOOD DOWN — renderer returned no reference space'; return; }
     var sources=[]; try{ sess.inputSources.forEach(function(s){ if(s && s.targetRaySpace) sources.push(s); }); }catch(e){}
+    vrDiag.sources=[]; try{ sess.inputSources.forEach(function(s){ if(s) vrDiag.sources.push((s.handedness||'?')+'/'+(s.targetRayMode||'?')); }); }catch(e){}
+    vrDiag.slots=['slot0: not reached','slot1: not reached']; vrDiag.poseOk=[false,false];
     var hoveredNow=null;
     for(var si=0; si<2; si++){
       if(!vrRayLines[si]) vrRayLines[si]=makeVRBeam();
       var ray=vrRayLines[si], src=sources[si];
-      if(!src) continue; // controller absent this frame: leave its beam as it was — session end hides them all
+      if(!src){ vrDiag.slots[si]='slot'+si+': NO input source in this slot this frame (its beam was left as it was)'; continue; } // controller absent this frame: leave its beam as it was — session end hides them all
       var pose=null; try{ pose=frame.getPose(src.targetRaySpace, refSpace); }catch(e){}
-      if(!pose) continue; // transient tracking loss: keep the last beam rather than blinking out
+      if(!pose){ vrDiag.slots[si]='slot'+si+': source present but its targetRay POSE came back NULL this frame (beam kept from before)'; continue; } // transient tracking loss: keep the last beam rather than blinking out
       var tp=pose.transform;
       var origin=new THREE.Vector3(tp.position.x, tp.position.y, tp.position.z);
       var quat=new THREE.Quaternion(tp.orientation.x, tp.orientation.y, tp.orientation.z, tp.orientation.w);
@@ -2781,6 +2796,7 @@
       if(ah){ ray.dot.position.set(0,0,-len); ray.dot.visible=true; }
       else ray.dot.visible=false;
       ray.grp.visible=true;
+      vrDiag.poseOk[si]=true; vrDiag.beamPos[si]='('+vrDiagRound(origin.x)+', '+vrDiagRound(origin.y)+', '+vrDiagRound(origin.z)+')'; vrDiag.slots[si]='slot'+si+': pose OK — beam SHOWN, root at '+vrDiag.beamPos[si]+(hitData? ', resting on a control (hover lit)' : ', no control under it');
       if(hitData && !hoveredNow) hoveredNow=hitData;
     }
     if(hoveredNow!==vrHoverData){
@@ -2788,6 +2804,65 @@
       vrHoverData=hoveredNow;
       if(vrHoverData) setControlHover(vrHoverData,true);
     }
+    for(var di=0; di<2; di++){ if(vrRayLines[di]) vrDiag.beamVis[di]=!!vrRayLines[di].grp.visible; }
+    vrDiag.branch='RAN — '+vrDiag.slots.join(' · ');
+  }
+
+  // ---------- BEAM DIAGNOSTIC v3: the throttled readout ----------
+  // While a session is presenting, for its first 15 seconds, one line
+  // every 2 seconds into the chamber log — the hover pass's own recorded
+  // state, so the next trial answers with facts instead of impressions.
+  function vrDiagLogTick(){
+    try{
+      if(!renderer.xr.isPresenting){ vrDiagSessionStart=0; return; }
+      var now=performance.now();
+      if(!vrDiagSessionStart){ vrDiagSessionStart=now; vrDiagLastLog=0; }
+      if(now-vrDiagSessionStart>15000) return;
+      if(now-vrDiagLastLog<2000) return;
+      vrDiagLastLog=now;
+      var passAge= vrDiag.when? (Math.round((now-vrDiag.when)/100)/10)+'s ago' : 'NEVER';
+      logEvent('tap','DIAG '+Math.round((now-vrDiagSessionStart)/1000)+'s — presenting='+vrDiag.presenting+' · session='+(vrDiag.sessAny? 'yes (page var: '+(vrDiag.sessVar?'set':'empty')+')' : 'NONE')+' · refSpace='+(vrDiag.refSpace? 'ok' : 'MISSING')+' · sources('+vrDiag.sources.length+')=['+vrDiag.sources.join(', ')+'] · poses L/R='+vrDiag.poseOk[0]+'/'+vrDiag.poseOk[1]+' · beams visible L/R='+vrDiag.beamVis[0]+'/'+vrDiag.beamVis[1]+' · beam roots L='+vrDiag.beamPos[0]+' R='+vrDiag.beamPos[1]+' · last pass '+passAge+' · branch: '+vrDiag.branch);
+    }catch(e){}
+  }
+  setInterval(vrDiagLogTick, 1000);
+
+  // ---------- BEAM DIAGNOSTIC v3: independent orange controller test balls ----------
+  // A deliberately separate, dumb test that shares NOTHING with the
+  // hover pass: the canonical three.js pattern — a plain sphere
+  // parented to renderer.xr.getController(i), switched on by its
+  // 'connected' event. If the orange balls appear at Godfrey's hands,
+  // the controllers and the session are healthy and the beam fault
+  // lives in our pass; if they do not appear either, the fault sits
+  // below our code entirely (session / controller objects). The
+  // wrapper group cancels the chamber's VR scene offset — set at
+  // session start and negated here from the live value by
+  // diagSyncCtrlRoot() — so three's own controller poses land where
+  // the hands really are; three writes only the controller groups'
+  // own transforms, never the wrapper's, and the hover pass never
+  // touches any of this.
+  var diagCtrlRoot=new THREE.Group(); scene.add(diagCtrlRoot);
+  var diagCtrlBalls=[];
+  (function(){
+    for(var dci=0; dci<2; dci++){
+      (function(idx){
+        var ctrl=null; try{ ctrl=renderer.xr.getController(idx); }catch(e){}
+        if(!ctrl) return;
+        var ball=new THREE.Mesh(new THREE.SphereGeometry(0.035,16,12), new THREE.MeshBasicMaterial({color:0xff8800, transparent:true, opacity:0.95, depthTest:false, depthWrite:false}));
+        ball.frustumCulled=false; ball.renderOrder=1001; ball.visible=false;
+        ctrl.add(ball);
+        ctrl.addEventListener('connected', function(ev){
+          ball.visible=true;
+          var d=(ev&&ev.data)||{};
+          logEvent('ok','DIAG: controller '+(idx+1)+' connected ('+(d.handedness||'?')+' hand, '+(d.targetRayMode||'?')+') — its ORANGE test ball is switched ON at that hand.');
+        });
+        ctrl.addEventListener('disconnected', function(){ ball.visible=false; logEvent('tap','DIAG: controller '+(idx+1)+' disconnected — its orange test ball is off.'); });
+        diagCtrlRoot.add(ctrl);
+        diagCtrlBalls.push(ball);
+      })(dci);
+    }
+  })();
+  function diagSyncCtrlRoot(){
+    try{ diagCtrlRoot.position.set(-scene.position.x, -scene.position.y, -scene.position.z); }catch(e){}
   }
 
   // ---------- UI wiring ----------
@@ -3939,6 +4014,7 @@
   }
   function startXRSession(session){
     xrSession=session;
+    try{ logEvent('tap','DIAG: VR session starting — this browser reports itself as: '+navigator.userAgent); }catch(e){}
     vrBaseSpace=null; vrYaw=0; vrPitch=0; vrLift=0; vrStickLatch={};
     // Use only a reference space the headset actually granted in this
     // session — asking three.js for 'local-floor' when it wasn't granted
@@ -3951,7 +4027,7 @@
     }catch(e){ try{ renderer.xr.setReferenceSpaceType('local'); }catch(e2){} }
     session.addEventListener('select', function(ev){ vrLastFrame=ev.frame||vrLastFrame; logEvent('tap','Controller trigger pressed inside VR.'); if(controlsSummoned) armSummonTimer(); var fired=false; try{ fired=controllerSelect(ev); }catch(e){} if(!fired){ try{ fired=gazeSelect(); }catch(e){} } if(!fired) flashMissBeacon(); });
     session.addEventListener('squeezestart', function(){ logEvent('tap','Controller squeeze pressed inside VR — taking you home.'); returnToPedestal('controller squeeze'); });
-    session.addEventListener('end', function(){ xrSession=null; vrBaseSpace=null; vrYaw=0; vrPitch=0; vrLift=0; scene.position.set(0,0,0); hideVRRays(); lastModeBadge=''; updateModeBadge(); vrMsg('VR session ended — welcome back to the flat view.'); logEvent('ok','VR session ended — back to the flat view. The mode badge is back to the flat mode.'); showToast('Welcome back','The VR session ended. The chamber is in the flat view again.', true); });
+    session.addEventListener('end', function(){ xrSession=null; vrBaseSpace=null; vrYaw=0; vrPitch=0; vrLift=0; scene.position.set(0,0,0); hideVRRays(); diagSyncCtrlRoot(); lastModeBadge=''; updateModeBadge(); vrMsg('VR session ended — welcome back to the flat view.'); logEvent('ok','VR session ended — back to the flat view. The mode badge is back to the flat mode.'); showToast('Welcome back','The VR session ended. The chamber is in the flat view again.', true); });
     // The session exists now, so user-activation no longer matters: make the
     // GL context XR-compatible here (best effort — three.js also tries
     // inside setSession) instead of awaiting it before the session request,
@@ -3963,6 +4039,7 @@
       if(sp&&sp.catch) sp.catch(function(e){ logEvent('bad','The renderer could not attach the VR session ('+((e&&e.message)||'unknown')+').'); });
     });
     scene.position.set(0,-0.4,-4.6);
+    diagSyncCtrlRoot(); // DIAGNOSTIC v3: the orange test balls' wrapper cancels the offset just applied
     lastModeBadge=''; updateModeBadge();
     vrMsg('You are inside the chamber. Look around — gaze at a marker and press the trigger.');
     // No scrollIntoView here: the presser is now in the headset, and
@@ -4456,6 +4533,7 @@
     }
   })();
   buildHotList();
+  logEvent('ok','TRIAL BUILD v3 — DIAGNOSTIC: this staging copy carries the beam diagnostic readout (DIAG lines in this log during a VR session) and the orange controller test balls. If you can read this line, the v3 build is the one that loaded — not a cached older copy.');
   logEvent('ok','Chamber loaded — '+ORDER.length+' holograms ready, starting on '+INFO[current].name+'. Every press from here is logged below. The room starts clean — the full in-scene control set waits behind the one small Controls beacon, and the amber HOME beacon and the cyan next-scene diamond are always showing. Copy: '+copyReportText());
   updateModeBadge();
   // the landing scene's footage plate starts the way the fire plate does
