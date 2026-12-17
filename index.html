@@ -485,6 +485,10 @@
       <div id="logPanel">
         <h3>Chamber log — your steps, as the chamber sees them</h3>
         <p>Every tap you make is written here with the time and what the chamber did back — including any VR request the headset turned down, and why. Read the latest lines back to Amazing and the agents can see exactly what worked and what didn’t.</p>
+        <div class="tools" style="margin-top:10px">
+          <button class="tool" id="copyDiagBtn" type="button">📋 COPY DIAG LOG</button>
+        </div>
+        <p>After a VR trial, tap <b>COPY DIAG LOG</b>: the whole chamber log — every DIAG line included — lands on your clipboard in one piece, ready to paste to Amazing. Nothing in this log is cleared when a VR session ends.</p>
         <ul id="logList" aria-live="polite"></ul>
       </div>
     </article>
@@ -520,6 +524,7 @@
   // in plain words he can read back: time, action, outcome.
   var logListEl=null, logCount=0;
   var logHistory=[]; // every event, oldest first — the Agent Report tail reads from here
+  var diagFullLog=[]; // DIAGNOSTIC v4: EVERY log line, uncapped and never cleared — the COPY DIAG LOG button copies from here, so a whole session's DIAG lines survive to be pasted to Amazing even after the visible log (40 lines) and the report history (120) have rolled past them
   var lastVRAttempt='No VR request yet this session. Press Enter VR and the exact request sent, rung by rung, plus the headset’s answer, will be written here.';
   var agentSoundText='Off — nothing is playing';
   var mediaPreflightText='Checking your media files — silently, at load…';
@@ -590,6 +595,7 @@
     try{ if(window.console && console.log) console.log('[chamber '+logStamp()+'] '+msg); }catch(e){}
     logHistory.push({stamp:logStamp(), kind:kind||'tap', msg:msg});
     if(logHistory.length>120) logHistory.shift();
+    diagFullLog.push(logStamp()+' '+(kind==='ok'? '✓' : kind==='bad'? '✗' : '›')+' '+msg); // DIAGNOSTIC v4: retained in full for COPY DIAG LOG — nothing clears this, session end included
     logCount++;
     if(!logListEl) logListEl=document.getElementById('logList');
     if(logListEl){
@@ -2756,7 +2762,7 @@
   // this same chamber log for the first seconds of a session — readable
   // in the headset panel and in any snapshot of the page. Diagnostic
   // only: nothing here changes what the pass does.
-  var vrDiag={branch:'pass has not run yet', presenting:false, sessVar:false, sessAny:false, refSpace:false, sources:[], slots:['slot0: —','slot1: —'], poseOk:[false,false], beamVis:[false,false], beamPos:['—','—'], when:0};
+  var vrDiag={branch:'pass has not run yet', presenting:false, sessVar:false, sessAny:false, refSpace:false, sources:[], slots:['slot0: —','slot1: —'], poseOk:[false,false], beamVis:[false,false], beamPos:['—','—'], when:0, ctrlConn:[false,false], ballVis:[false,false]};
   var vrDiagSessionStart=0, vrDiagLastLog=0;
   function vrDiagRound(v){ return Math.round(v*100)/100; }
   function updateVRHover(frame){
@@ -2820,8 +2826,9 @@
       if(now-vrDiagSessionStart>15000) return;
       if(now-vrDiagLastLog<2000) return;
       vrDiagLastLog=now;
+      try{ for(var ci2=0; ci2<2; ci2++){ vrDiag.ballVis[ci2]=!!(diagCtrlBalls[ci2] && diagCtrlBalls[ci2].visible); } }catch(e){} // DIAGNOSTIC v4: the test balls' live visibility, read at log time
       var passAge= vrDiag.when? (Math.round((now-vrDiag.when)/100)/10)+'s ago' : 'NEVER';
-      logEvent('tap','DIAG '+Math.round((now-vrDiagSessionStart)/1000)+'s — presenting='+vrDiag.presenting+' · session='+(vrDiag.sessAny? 'yes (page var: '+(vrDiag.sessVar?'set':'empty')+')' : 'NONE')+' · refSpace='+(vrDiag.refSpace? 'ok' : 'MISSING')+' · sources('+vrDiag.sources.length+')=['+vrDiag.sources.join(', ')+'] · poses L/R='+vrDiag.poseOk[0]+'/'+vrDiag.poseOk[1]+' · beams visible L/R='+vrDiag.beamVis[0]+'/'+vrDiag.beamVis[1]+' · beam roots L='+vrDiag.beamPos[0]+' R='+vrDiag.beamPos[1]+' · last pass '+passAge+' · branch: '+vrDiag.branch);
+      logEvent('tap','DIAG '+Math.round((now-vrDiagSessionStart)/1000)+'s — presenting='+vrDiag.presenting+' · session='+(vrDiag.sessAny? 'yes (page var: '+(vrDiag.sessVar?'set':'empty')+')' : 'NONE')+' · refSpace='+(vrDiag.refSpace? 'ok' : 'MISSING')+' · sources('+vrDiag.sources.length+')=['+vrDiag.sources.join(', ')+'] · poses L/R='+vrDiag.poseOk[0]+'/'+vrDiag.poseOk[1]+' · beams visible L/R='+vrDiag.beamVis[0]+'/'+vrDiag.beamVis[1]+' · beam roots L='+vrDiag.beamPos[0]+' R='+vrDiag.beamPos[1]+' · controllers — [0] '+(vrDiag.ctrlConn[0]? 'connected' : 'NOT connected')+', pose '+(vrDiag.poseOk[0]? 'ok' : 'NONE')+', test ball '+(vrDiag.ballVis[0]? 'VISIBLE' : 'hidden')+' · [1] '+(vrDiag.ctrlConn[1]? 'connected' : 'NOT connected')+', pose '+(vrDiag.poseOk[1]? 'ok' : 'NONE')+', test ball '+(vrDiag.ballVis[1]? 'VISIBLE' : 'hidden')+' · last pass '+passAge+' · branch: '+vrDiag.branch);
     }catch(e){}
   }
   setInterval(vrDiagLogTick, 1000);
@@ -2851,11 +2858,11 @@
         ball.frustumCulled=false; ball.renderOrder=1001; ball.visible=false;
         ctrl.add(ball);
         ctrl.addEventListener('connected', function(ev){
-          ball.visible=true;
+          ball.visible=true; vrDiag.ctrlConn[idx]=true; vrDiag.ballVis[idx]=true; // DIAGNOSTIC v4: recorded for the DIAG lines
           var d=(ev&&ev.data)||{};
           logEvent('ok','DIAG: controller '+(idx+1)+' connected ('+(d.handedness||'?')+' hand, '+(d.targetRayMode||'?')+') — its ORANGE test ball is switched ON at that hand.');
         });
-        ctrl.addEventListener('disconnected', function(){ ball.visible=false; logEvent('tap','DIAG: controller '+(idx+1)+' disconnected — its orange test ball is off.'); });
+        ctrl.addEventListener('disconnected', function(){ ball.visible=false; vrDiag.ctrlConn[idx]=false; vrDiag.ballVis[idx]=false; logEvent('tap','DIAG: controller '+(idx+1)+' disconnected — its orange test ball is off.'); });
         diagCtrlRoot.add(ctrl);
         diagCtrlBalls.push(ball);
       })(dci);
@@ -2864,6 +2871,52 @@
   function diagSyncCtrlRoot(){
     try{ diagCtrlRoot.position.set(-scene.position.x, -scene.position.y, -scene.position.z); }catch(e){}
   }
+  // ---------- DIAGNOSTIC v4 (Dec 16, 2026): in-headset build sign + COPY DIAG LOG ----------
+  // Two additions, both diagnostic only — no beam geometry, no controls
+  // behavior, no scene content changes. (1) A small sign standing in the
+  // room itself, low beside the Controls beacon, naming the exact build:
+  // the build can now be confirmed from INSIDE the headset and in any
+  // capture frame, not only from a log line read afterwards on the flat
+  // page. It is a plain label plane added straight to the scene — not a
+  // control (never registered, never in the hit list), not in the
+  // control group (the declutter fade never touches it) — and it
+  // billboards like the other labels, so it always faces the reader.
+  (function(){
+    try{
+      var buildSign=makeLabelPlane('TRIAL BUILD v4 — DIAGNOSTIC', 1.6, 0.34, 'rgba(40,26,2,0.92)', '#fde68a');
+      buildSign.position.set(-2.65, 0.6, 2.55); // directly below the Controls beacon (-2.65, 1.3, 2.55): clear of its hanging label above and of the pedestal hologram beside it
+      buildSign.renderOrder=7;
+      scene.add(buildSign);
+      billboards.push(buildSign);
+    }catch(e){}
+  })();
+  // (2) The COPY DIAG LOG button under the chamber log (button element
+  // is in the log panel markup): one tap copies the FULL log — every
+  // line since load, from the uncapped retained copy (diagFullLog) —
+  // to the clipboard, ready to paste to Amazing in one go. Retention is
+  // by construction: nothing clears the log when a VR session ends —
+  // the session-end handler never touches it, and diagFullLog is never
+  // reset — so a trial's DIAG lines are all still here afterwards.
+  (function(){
+    var btn=document.getElementById('copyDiagBtn');
+    if(!btn) return;
+    btn.addEventListener('click', function(){
+      var text='WorldForge Hologram Chamber — session log\nBuild: TRIAL BUILD v4 — DIAGNOSTIC\n'+copyReportText()+'\nMode: '+currentModeText()+'\n— full chamber log, oldest first ('+diagFullLog.length+' lines) —\n'+diagFullLog.join('\n');
+      function done(ok){
+        btn.textContent= ok? '✓ COPIED — now paste it to Amazing' : '✗ Copy failed — the log below still holds everything';
+        setTimeout(function(){ btn.textContent='📋 COPY DIAG LOG'; }, 5000);
+        if(ok) logEvent('ok','DIAG: the full chamber log ('+diagFullLog.length+' lines) was copied to the clipboard — ready to paste to Amazing.');
+      }
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ done(false); });
+      } else {
+        var ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select();
+        var ok=false; try{ ok=document.execCommand('copy'); }catch(e){}
+        document.body.removeChild(ta); done(ok);
+      }
+    });
+  })();
+
 
   // ---------- UI wiring ----------
   var hudName=document.getElementById('hudName');
@@ -4533,7 +4586,7 @@
     }
   })();
   buildHotList();
-  logEvent('ok','TRIAL BUILD v3 — DIAGNOSTIC: this staging copy carries the beam diagnostic readout (DIAG lines in this log during a VR session) and the orange controller test balls. If you can read this line, the v3 build is the one that loaded — not a cached older copy.');
+  logEvent('ok','TRIAL BUILD v4 — DIAGNOSTIC: this staging copy carries the beam diagnostic readout (DIAG lines in this log during a VR session), the orange controller test balls, a build sign standing in the room naming this build, and the COPY DIAG LOG button under the log. If you can read this line, the v4 build is the one that loaded — not a cached older copy.');
   logEvent('ok','Chamber loaded — '+ORDER.length+' holograms ready, starting on '+INFO[current].name+'. Every press from here is logged below. The room starts clean — the full in-scene control set waits behind the one small Controls beacon, and the amber HOME beacon and the cyan next-scene diamond are always showing. Copy: '+copyReportText());
   updateModeBadge();
   // the landing scene's footage plate starts the way the fire plate does
