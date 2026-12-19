@@ -217,9 +217,12 @@
      tap from the pedestal — no scrolling down to the tools card and back. */
   #summonBar #vrBtn{border:1px solid rgba(103,232,249,.65);background:rgba(14,116,144,.82);color:#ecfeff}
   #summonBar #immerseBtn{border:1px solid var(--cyan);background:var(--cyan);color:#04202b}
+  /* v5 (Dec 19): the second COPY DIAG LOG button rides the pedestal bar beside Enter VR as a primary amber tool (Dec 18 analysis P1(a)) */
+  #summonBar #copyDiagBtnTop{border:1px solid var(--amber);background:var(--amber);color:#231a00}
   @media (max-width:480px){
     #summonBar{gap:5px;left:10px;bottom:calc(10px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)))}
     #summonBar button{padding:0 9px;font-size:11.5px;min-height:36px}
+    #summonBar{flex-wrap:wrap} /* v5: room for the fifth pedestal-bar button (COPY DIAG LOG) on narrow screens */
   }
   /* Standalone-chamber escape: shown on stage only when this copy is
      framed or the xr-spatial-tracking policy is BLOCKED — the two states
@@ -288,7 +291,7 @@
   <div class="top">
     <div>
       <h1>WorldForge <span>Hologram Chamber</span></h1>
-      <p>Ten holograms are loaded on the pedestal — including Lucerne Dry Lake, your home ground in Lucerne Valley, ready for the headset, and Beneath the Lake: the labeled descent diorama under that playa, built from published USGS / DWR science, with its own in-scene Descend and Return to Surface controls. The tenth, <b>Thought Vision — The Walk</b>, is a walkthrough you explore in stages — blueprint from above, a quiet threshold, an empty room, the same room filled, and a rooftop rebuild — one idea at a time, and nothing in it advances without your press. Pick one, then get around it two ways: the page buttons (Front / Back / Left / Right / Above chips, big Turn buttons, Circle the Hologram), and <b>controls that live inside the scene itself</b> — turn arrows, viewpoint orbs, a ring of floor stepping-stones, the music shelf and the sound controls — kept tucked away behind one small <b>Controls</b> beacon so the hologram stays front and centre; summon them when you want them and they fade away again. One amber HOME beacon floats by the pedestal at all times. At the pedestal, looking alone never fires anything — tap or click an in-scene control to fire that control, and a missed tap fires nothing. Inside walk-inside mode only, the chamber is a life-size window you can also operate by gaze dwell: rest the centre dot on an in-scene control and hold it there about 2 seconds to fire it (look away and the hold cancels), or tap directly on a control to fire that control. True VR through Enter VR is a separate door. Your music is on the shelf below, too — your own recordings, not just the placeholder guitar — and that same shelf floats inside the scene too: summon Controls and it is at the front of the pedestal — pick a song on it, then press its Play (controller trigger in VR, gaze dwell or tap in walk-inside, tap at the pedestal). Return to Pedestal is always on the scene. Once summoned, the room also carries the page’s working controls inside the scene — navigation, the music shelf, SCENE SOUND, VOL − / VOL + and MUTE, ◆ PREV SCENE beside the next-scene diamond, ↻ CIRCLE, ⏸ PAUSE SPIN, and ▶ PLAY THE SHOW inside Lucerne — so those same jobs can be worked from the laptop, the phone, or inside the headset, the same way on every device.</p>
+      <p>Ten holograms are loaded on the pedestal — including Lucerne Dry Lake, your home ground in Lucerne Valley, ready for the headset, and Beneath the Lake: the labeled descent diorama under that playa, built from published USGS / DWR science, with its own in-scene Descend and Return to Surface controls. The tenth, <b>Thought Vision — The Walk</b>, is a walkthrough you explore in stages — blueprint from above, a quiet threshold, an empty room, the same room filled, and a rooftop rebuild — one idea at a time, and nothing in it advances without your press. Pick one, then get around it two ways: the page buttons (Front / Back / Left / Right / Above chips, big Turn buttons, Circle the Hologram), and <b>controls that live inside the scene itself</b> — turn arrows, viewpoint orbs, a ring of floor stepping-stones, the music shelf and the sound controls — kept tucked away behind one small <b>Controls</b> beacon so the hologram stays front and centre; summon them when you want them and they fade away again. One amber HOME beacon floats by the pedestal at all times. At the pedestal, looking alone never fires anything — tap or click an in-scene control to fire that control, and a missed tap fires nothing. Inside walk-inside mode only, the chamber is a life-size window you can also operate by gaze dwell: rest the centre dot on an in-scene control and hold it there about 2 seconds to fire it (look away and the hold cancels), or tap directly on a control to fire that control. True VR through Enter VR is a separate door. Your music is on the shelf below, too — your own recordings, not just the placeholder guitar — and that same shelf floats inside the scene too: summon Controls and it is at the front of the pedestal — pick a song on it, then press its Play (controller trigger in VR, gaze dwell or tap in walk-inside, tap at the pedestal). Return to Pedestal is always on the scene. Once summoned, the room also carries the page’s working controls inside the scene — navigation, the music shelf, SCENE SOUND, VOL − / VOL + and MUTE, ◆ PREV SCENE beside the next-scene diamond, ↻ CIRCLE, ⏸ PAUSE TURNTABLE, and ▶ PLAY THE SHOW inside Lucerne — so those same jobs can be worked from the laptop, the phone, or inside the headset, the same way on every device.</p>
     </div>
     <div class="live-badge"><i></i>Chamber live · 10 holograms</div>
   </div>
@@ -364,12 +367,13 @@
       <button type="button" id="summonBtn" aria-pressed="false">Controls</button>
       <button type="button" id="summonHomeBtn">⌂ Home</button>
       <button type="button" id="vrBtn" aria-label="Enter VR">🥽 Enter VR</button>
+      <button type="button" id="copyDiagBtnTop" aria-label="Copy the full chamber log — the DIAG log">📋 COPY DIAG LOG</button>
       <button type="button" id="immerseBtn" aria-label="Step Inside — Life-Size Window">Step Inside</button>
     </div>
     <div id="xrEscapeBanner" role="status">
       <b>This framed copy cannot do VR</b>
       <span id="xrEscapeText">This copy of the chamber is running inside a frame whose policy blocks headset tracking, so Enter VR is refused here before VR ever gets a chance. Open the standalone chamber — the same chamber, unframed — then press Enter VR there.</span>
-      <br><a class="standalone-link" href="https://purposemaster.github.io/worldforge-hologram-chamber/" target="_blank" rel="noopener">Open the standalone chamber ↗</a>
+      <br><a class="standalone-link" href="https://purposemaster.github.io/worldforge-hologram-chamber-staging/" target="_blank" rel="noopener">Open the standalone chamber ↗</a>
     </div>
     <div id="xrToast" role="status" aria-live="polite"></div>
     <div id="err" role="alert"></div>
@@ -399,7 +403,7 @@
       <ul class="facts" id="infoFacts">
         <li>Drag sideways to walk all the way around the body and headstock.</li>
         <li>Zoom in close to see the sound hole, bridge, and fret markers.</li>
-        <li>Every hologram turns on its own — use Pause spin if you want it still.</li>
+        <li>Every hologram turns on its own — use Pause turntable if you want it still.</li>
       </ul>
       <div id="hotPanel" style="margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--panel2)">
         <h3 id="hotTitle" style="margin:0 0 5px;font-size:15.5px">Points of interest — tap one, or tap a glowing marker in the scene</h3>
@@ -442,7 +446,7 @@
         <p style="font-size:13px;margin-top:10px">Nothing here advances on its own — every step waits for your press. The blueprint is never lost: the map button brings it back from any stage.</p>
       </div>
       <div class="tools">
-        <button class="tool" id="spinBtn" type="button" aria-pressed="true">⏸ Pause spin</button>
+        <button class="tool" id="spinBtn" type="button" aria-pressed="true">⏸ Pause turntable</button>
         <button class="tool" id="resetBtn" type="button">⌂ Reset view</button>
         <button class="tool" id="fullBtn" type="button">⛶ Full screen</button>
         <button class="tool" id="soundBtn" type="button">🔊 Sound</button>
@@ -452,7 +456,7 @@
       <p id="vrStatus" aria-live="polite">Checking for a VR headset on this device…</p>
       <div id="vrEscapeBox">
         <b>This framed copy cannot do VR.</b> It is running inside a frame whose policy blocks headset tracking (xr-spatial-tracking), so every Enter VR request from here is refused before VR gets a chance — that is a property of this framed copy, not of your headset. Open the standalone chamber — the same chamber, unframed — then press Enter VR there.
-        <br><a class="standalone-link" href="https://purposemaster.github.io/worldforge-hologram-chamber/" target="_blank" rel="noopener">Open the standalone chamber ↗</a>
+        <br><a class="standalone-link" href="https://purposemaster.github.io/worldforge-hologram-chamber-staging/" target="_blank" rel="noopener">Open the standalone chamber ↗</a>
       </div>
       <div id="testPanel" aria-live="polite">
         <h3>Control check</h3>
@@ -499,7 +503,7 @@
         <li><span><b>Open this page</b> in your headset’s browser — the chamber loads as a full 3D scene, no install.</span></li>
         <li><span><b>Tap Enter VR</b> on the pedestal bar at the bottom of the scene — it sits right there with Controls, ⌂ Home and Step Inside, no scrolling needed. If this copy of the chamber is running inside a frame, Enter VR will say so plainly and offer the standalone chamber instead: this framed copy cannot do VR, so open the unframed copy and press Enter VR there. If this device has no headset, the status line below the scene will say exactly what happened, request by request — on the headset itself it starts the immersive WebXR view: you’re surrounded by the scene, and you look around by turning your head.</span></li>
         <li><span><b>Get around it — in any mode:</b> the scene starts clean, and one summon brings the controls up: the small <b>Controls</b> beacon inside the scene (or the Controls button on the scene). <b>Turn Left / Right</b> snap 40° around the hologram, <b>Circle the Hologram</b> orbits for you until you stop it, and <b>Front / Back / Left / Right / Above</b> jump you to that side in one tap. You can never be lost: <b>Return to Pedestal</b> is always showing and restores the home view in one tap.</span></li>
-        <li><span><b>Or use the controls inside the scene itself</b> — summon them with the small <b>Controls</b> beacon and they float around the pedestal in every scene: two big <b>turn arrows</b>, five <b>viewpoint orbs</b> (Front / Back / Left / Right / Above — Above is a fixed perch, never free flight), a ring of <b>floor stepping-stones</b> that step you to that side of the hologram, and one amber <b>⌂ HOME beacon</b>. The amber <b>♪ MUSIC SHELF</b> at the front of the pedestal — song picks, Play/Pause, Stop — answers the same way. In walk-inside, rest the centre dot on one and hold your gaze about two seconds — the amber ring fills, then it fires; look away and the hold cancels. At the pedestal, looking alone never fires anything. A tap fires only the control the tap itself lands on — a missed tap does nothing. In true VR the same objects answer the controller trigger, a thumbstick flick snaps your turn, and a squeeze takes you home. The page’s other jobs are in the room too: <b>SCENE SOUND</b> works the Sound button (in the Queen’s Chamber it starts and stops the guide narration), <b>VOL − / VOL +</b> and <b>MUTE</b> work the master volume, <b>◆ PREV SCENE</b> steps back one hologram (the cyan diamond steps forward), <b>↻ CIRCLE</b> orbits you in any mode — VR included — <b>⏸ PAUSE SPIN</b> stills the turntable, and inside Lucerne Dry Lake a <b>▶ PLAY THE SHOW</b> control works the show video.</span></li>
+        <li><span><b>Or use the controls inside the scene itself</b> — summon them with the small <b>Controls</b> beacon and they float around the pedestal in every scene: two big <b>turn arrows</b>, five <b>viewpoint orbs</b> (Front / Back / Left / Right / Above — Above is a fixed perch, never free flight), a ring of <b>floor stepping-stones</b> that step you to that side of the hologram, and one amber <b>⌂ HOME beacon</b>. The amber <b>♪ MUSIC SHELF</b> at the front of the pedestal — song picks, Play/Pause, Stop — answers the same way. In walk-inside, rest the centre dot on one and hold your gaze about two seconds — the amber ring fills, then it fires; look away and the hold cancels. At the pedestal, looking alone never fires anything. A tap fires only the control the tap itself lands on — a missed tap does nothing. In true VR the same objects answer the controller trigger, a thumbstick flick snaps your turn, and a squeeze takes you home. The page’s other jobs are in the room too: <b>SCENE SOUND</b> works the Sound button (in the Queen’s Chamber it starts and stops the guide narration), <b>VOL − / VOL +</b> and <b>MUTE</b> work the master volume, <b>◆ PREV SCENE</b> steps back one hologram (the cyan diamond steps forward), <b>↻ CIRCLE</b> orbits you in any mode — VR included — <b>⏸ PAUSE TURNTABLE</b> stills the turntable, and inside Lucerne Dry Lake a <b>▶ PLAY THE SHOW</b> control works the show video.</span></li>
         <li><span><b>Put your music on:</b> the shelf under the scene holds your own recordings — “Getting Older” and “On Vacation Man” — beside the synthesized guitar placeholder. One source at a time; the Agent Report names exactly which one is playing. Summon Controls and the same shelf is floating inside the scene at the front of the pedestal, so you can pick a song and press Play without leaving the room.</span></li>
         <li><span><b>Do things inside:</b> look at a glowing marker and press the trigger to hear/see what it is and its honesty label. Look at the floating cyan diamond and press to step to the next scene.</span></li>
         <li><span><b>If a press seems to do nothing,</b> check the banner that appears on the scene and the chamber log below the buttons — every press is recorded there with what the chamber did back, so you can read it to Amazing and the agents can see exactly what worked.</span></li>
@@ -707,7 +711,7 @@
   // copy itself. When this page was itself opened with the
   // #thoughtwalk deep link, the escape carries that hash across,
   // so the standalone copy opens on The Walk too.
-  var STANDALONE_PUBLIC_URL='https://purposemaster.github.io/worldforge-hologram-chamber/';
+  var STANDALONE_PUBLIC_URL='https://purposemaster.github.io/worldforge-hologram-chamber-staging/'; // v5 (Dec 19): PER-BUILD constant — in this STAGING build the escape names the staging repo, so it lands on this same build, never the live chamber (Dec 18 analysis P1(c)). The live build's own copy keeps the live URL. Never derive this from the framed address (Dec 14 lesson, in the comment above).
   function standaloneUrl(){
     try{ if(/(#|[?&]scene=)thoughtwalk/.test(window.location.hash+' '+window.location.search)) return STANDALONE_PUBLIC_URL+'#thoughtwalk'; }catch(e){}
     return STANDALONE_PUBLIC_URL;
@@ -767,7 +771,7 @@
   var INFO = {
     guitar:{ name:"The Guitar", title:"The Guitar",
       body:"A full acoustic guitar floats over the pedestal — curved body, dark fretboard, six strings catching the light. It’s the instrument at the heart of the music side of WorldForge: songs, live rooms, and the stories that travel with them.",
-      facts:["Drag sideways to walk all the way around the body and headstock.","Zoom in close to see the sound hole, bridge, and fret markers.","Every hologram turns on its own — use Pause spin if you want it still.","The panel at the left is real footage — José Lizardo’s close-ups of hands, strings and frets (Pexels License), playing silent while the scene is up. Its marker carries the credit and the honesty label."]},
+      facts:["Drag sideways to walk all the way around the body and headstock.","Zoom in close to see the sound hole, bridge, and fret markers.","Every hologram turns on its own — use Pause turntable if you want it still.","The panel at the left is real footage — José Lizardo’s close-ups of hands, strings and frets (Pexels License), playing silent while the scene is up. Its marker carries the credit and the honesty label."]},
     earth:{ name:"Earth & Moon", title:"Earth & Moon",
       body:"Planet Earth at arm’s length — blue oceans, green-brown continents, a soft layer of cloud, and the pale glow of atmosphere around the rim. The Moon circles it on a tilted orbit, the way it does over Maine and California alike.",
       facts:["Watch a full Moon orbit — it takes about twenty seconds to come around.","Zoom out to see the orbit ring and the star field behind the planet.","Zoom in and the cloud layer drifts separately from the land below.","Two real NASA photographs ride beside the model: Earthrise (Apollo 8, 1968) and the Galileo Earth–Moon portrait at true scale — the second is two frames combined by NASA, and its marker says so."]},
@@ -2135,7 +2139,7 @@
   makeSceneControl({action:'prev-scene', kind:'prev', label:'Previous scene — step back one hologram', x:-3.4, y:2.7, z:0.9, w:1.3});
   makeSceneControl({action:'circle', kind:'circle', label:'Circle the Hologram — inside the scene', x:0, y:3.62, z:-1.7, w:1.5});
   makeSceneControl({action:'mute', kind:'mute', label:'Mute all — the master mute, inside the scene', x:2.75, y:1.02, z:2.15, w:1.1});
-  makeSceneControl({action:'spin', kind:'spin', label:'Pause spin / Resume spin — the turntable, inside the scene', x:1.9, y:3.62, z:-1.7, w:1.4});
+  makeSceneControl({action:'spin', kind:'spin', label:'Pause turntable / Resume turntable — the turntable, inside the scene', x:1.9, y:3.62, z:-1.7, w:1.4});
   makeSceneControl({action:'show-play', kind:'show', onlyScene:'lucerne', label:'Play the show — the Newscapes footage, inside the scene (Lucerne Dry Lake only)', x:3.05, y:1.6, z:1.85, w:1.5});
   function refreshShowControl(){ sceneOnlyGroups.forEach(function(g){ g.visible = !!(g.userData.ctrl && g.userData.ctrl.onlyScene===current) && controlsSummoned; }); }
   refreshShowControl();
@@ -2153,9 +2157,9 @@
         else if(rec.kind==='voldown'){ txt='VOL −'; }
         else if(rec.kind==='volup'){ txt='VOL + · '+Math.round(masterVol*100)+'%'; }
         else if(rec.kind==='prev'){ txt='◆ PREV SCENE'; }
-        else if(rec.kind==='circle'){ on=!!circlingHologram; txt= circlingHologram? '↻ CIRCLE — ON' : '↻ CIRCLE'; }
+        else if(rec.kind==='circle'){ on=!!circlingHologram; txt= circlingHologram? '■ STOP CIRCLING' : '↻ CIRCLE'; }
         else if(rec.kind==='mute'){ txt= masterMuted? '🔇 MUTED — UNMUTE' : '🔊 MUTE ALL'; if(rec.disc && rec.disc.material) rec.disc.material.color.setHex(masterMuted? 0x7f1d1d : 0x155e75); }
-        else if(rec.kind==='spin'){ on=!!spinning; txt= spinning? '⏸ PAUSE SPIN' : '▶ RESUME SPIN'; }
+        else if(rec.kind==='spin'){ on=!!spinning; txt= spinning? '⏸ PAUSE TURNTABLE' : '▶ RESUME TURNTABLE'; }
         else if(rec.kind==='show'){ txt= (typeof showVideo!=='undefined' && showVideo && !showVideo.paused)? '⏸ PAUSE THE SHOW' : '▶ PLAY THE SHOW'; }
         if(rec.disc && rec.disc.material && (rec.kind==='sound' || rec.kind==='circle' || rec.kind==='spin')) rec.disc.material.color.setHex(on? 0x34d399 : 0x155e75);
         if(txt && rec.lastTxt!==txt){ rec.lastTxt=txt; rec.dyn.setText(txt); }
@@ -2883,25 +2887,26 @@
   // billboards like the other labels, so it always faces the reader.
   (function(){
     try{
-      var buildSign=makeLabelPlane('TRIAL BUILD v4 — DIAGNOSTIC', 1.6, 0.34, 'rgba(40,26,2,0.92)', '#fde68a');
+      var buildSign=makeLabelPlane('TRIAL BUILD v5 — DIAGNOSTIC', 1.6, 0.34, 'rgba(40,26,2,0.92)', '#fde68a');
       buildSign.position.set(-2.65, 0.6, 2.55); // directly below the Controls beacon (-2.65, 1.3, 2.55): clear of its hanging label above and of the pedestal hologram beside it
       buildSign.renderOrder=7;
       scene.add(buildSign);
       billboards.push(buildSign);
     }catch(e){}
   })();
-  // (2) The COPY DIAG LOG button under the chamber log (button element
-  // is in the log panel markup): one tap copies the FULL log — every
+  // (2) The COPY DIAG LOG buttons — the original at the top of the log
+  // panel and (v5) its twin on the pedestal bar beside Enter VR; both
+  // run this one handler: one tap copies the FULL log — every
   // line since load, from the uncapped retained copy (diagFullLog) —
   // to the clipboard, ready to paste to Amazing in one go. Retention is
   // by construction: nothing clears the log when a VR session ends —
   // the session-end handler never touches it, and diagFullLog is never
   // reset — so a trial's DIAG lines are all still here afterwards.
   (function(){
-    var btn=document.getElementById('copyDiagBtn');
-    if(!btn) return;
-    btn.addEventListener('click', function(){
-      var text='WorldForge Hologram Chamber — session log\nBuild: TRIAL BUILD v4 — DIAGNOSTIC\n'+copyReportText()+'\nMode: '+currentModeText()+'\n— full chamber log, oldest first ('+diagFullLog.length+' lines) —\n'+diagFullLog.join('\n');
+    var btns=[document.getElementById('copyDiagBtn'), document.getElementById('copyDiagBtnTop')].filter(function(b){ return !!b; });
+    if(!btns.length) return;
+    btns.forEach(function(btn){ btn.addEventListener('click', function(){
+      var text='WorldForge Hologram Chamber — session log\nBuild: TRIAL BUILD v5 — DIAGNOSTIC\n'+copyReportText()+'\nMode: '+currentModeText()+'\n— full chamber log, oldest first ('+diagFullLog.length+' lines) —\n'+diagFullLog.join('\n');
       function done(ok){
         btn.textContent= ok? '✓ COPIED — now paste it to Amazing' : '✗ Copy failed — the log below still holds everything';
         setTimeout(function(){ btn.textContent='📋 COPY DIAG LOG'; }, 5000);
@@ -2914,7 +2919,7 @@
         var ok=false; try{ ok=document.execCommand('copy'); }catch(e){}
         document.body.removeChild(ta); done(ok);
       }
-    });
+    }); });
   })();
 
 
@@ -3017,7 +3022,7 @@
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var spinning = !reduced;
   var spinBtn=document.getElementById('spinBtn');
-  function paintSpin(){ spinBtn.setAttribute('aria-pressed', spinning?'true':'false'); spinBtn.textContent = spinning? '⏸ Pause spin':'▶ Resume spin'; }
+  function paintSpin(){ spinBtn.setAttribute('aria-pressed', spinning?'true':'false'); spinBtn.textContent = spinning? '⏸ Pause turntable':'▶ Resume turntable'; }
   paintSpin();
   spinBtn.addEventListener('click', function(){ spinning=!spinning; paintSpin(); logEvent('tap',(spinning?'Resume spin':'Pause spin')+' pressed — turntable is now '+(spinning?'turning':'still')+'.'); });
 
@@ -4080,7 +4085,7 @@
     }catch(e){ try{ renderer.xr.setReferenceSpaceType('local'); }catch(e2){} }
     session.addEventListener('select', function(ev){ vrLastFrame=ev.frame||vrLastFrame; logEvent('tap','Controller trigger pressed inside VR.'); if(controlsSummoned) armSummonTimer(); var fired=false; try{ fired=controllerSelect(ev); }catch(e){} if(!fired){ try{ fired=gazeSelect(); }catch(e){} } if(!fired) flashMissBeacon(); });
     session.addEventListener('squeezestart', function(){ logEvent('tap','Controller squeeze pressed inside VR — taking you home.'); returnToPedestal('controller squeeze'); });
-    session.addEventListener('end', function(){ xrSession=null; vrBaseSpace=null; vrYaw=0; vrPitch=0; vrLift=0; scene.position.set(0,0,0); hideVRRays(); diagSyncCtrlRoot(); lastModeBadge=''; updateModeBadge(); vrMsg('VR session ended — welcome back to the flat view.'); logEvent('ok','VR session ended — back to the flat view. The mode badge is back to the flat mode.'); showToast('Welcome back','The VR session ended. The chamber is in the flat view again.', true); });
+    session.addEventListener('end', function(){ xrSession=null; vrBaseSpace=null; vrYaw=0; vrPitch=0; vrLift=0; scene.position.set(0,0,0); hideVRRays(); diagSyncCtrlRoot(); lastModeBadge=''; updateModeBadge(); vrMsg('VR session ended — welcome back to the flat view.'); logEvent('ok','VR session ended — back to the flat view. The mode badge is back to the flat mode.'); showToast('Welcome back','The VR session ended. The chamber is in the flat view again — tap 📋 COPY DIAG LOG (on the pedestal bar beside Enter VR, or at the top of the Chamber log below) and paste it to Amazing.', true); });
     // The session exists now, so user-activation no longer matters: make the
     // GL context XR-compatible here (best effort — three.js also tries
     // inside setSession) instead of awaiting it before the session request,
@@ -4332,7 +4337,7 @@
   }
   function snapTurn(dir, source){
     aboveView=false;
-    if(renderer.xr.isPresenting){ vrYaw += dir*SNAP_TURN; var okT=vrApplyOffset(); lastViewpointLabel=(dir>0?'Turn Left':'Turn Right')+' — snapped 40° (VR offset space)'; logEvent(okT?'ok':'bad',(dir>0?'Turn Left':'Turn Right')+' — '+(source||'VR')+': snapped 40° through an offset reference space — the tracked camera pose was never moved.'); updateAgentReport(); return; }
+    if(renderer.xr.isPresenting){ if(circlingHologram) setCircling(false,'VR snap turn'); vrYaw += dir*SNAP_TURN; var okT=vrApplyOffset(); lastViewpointLabel=(dir>0?'Turn Left':'Turn Right')+' — snapped 40° (VR offset space)'; logEvent(okT?'ok':'bad',(dir>0?'Turn Left':'Turn Right')+' — '+(source||'VR')+': snapped 40° through an offset reference space — the tracked camera pose was never moved.'); updateAgentReport(); return; }
     if(circlingHologram) setCircling(false,'snap turn took over');
     orbitStep(dir * SNAP_TURN);
     lastViewpointLabel = (dir>0? 'Turn Left':'Turn Right')+' — snapped 40° around '+INFO[current].name;
@@ -4348,6 +4353,7 @@
   function goToViewpoint(side, source, opts){
     aboveView = (side==='above');
     if(renderer.xr.isPresenting){
+      if(circlingHologram) setCircling(false,'VR viewpoint chip');
       var yaws={front:0, back:Math.PI, left:Math.PI/2, right:-Math.PI/2, above:0};
       if(side==='above'){ vrPitch=0.5; vrLift=-1.1; vrYaw=0; var okA=vrApplyOffset(); lastViewpointLabel='Above viewpoint — fixed perch (VR offset space)'; logEvent(okA?'ok':'bad','Above viewpoint — '+(source||'VR')+': the fixed perch was '+(okA?'applied through an offset reference space — a perch, never free flight.':'not applied; the offset space refused.')); }
       else vrSetViewYaw(yaws[side]||0, source, side.charAt(0).toUpperCase()+side.slice(1)+' viewpoint');
@@ -4384,7 +4390,7 @@
 
   function returnToPedestal(source){
     aboveView=false;
-    if(renderer.xr.isPresenting){ vrYaw=0; vrPitch=0; vrLift=0; var okH=vrApplyOffset(); lastViewpointLabel='Return to Pedestal — home (VR offset space reset)'; logEvent(okH?'ok':'bad','Return to Pedestal — '+(source||'VR')+': '+(okH?'the offset reference space was reset to home — you are back at the pedestal view.':'the offset space could not be reset in this session.')); showToast('Back at the pedestal','The home view is restored (offset space reset).', true); updateAgentReport(); return; }
+    if(renderer.xr.isPresenting){ if(circlingHologram) setCircling(false,'VR Return to Pedestal'); vrYaw=0; vrPitch=0; vrLift=0; var okH=vrApplyOffset(); lastViewpointLabel='Return to Pedestal — home (VR offset space reset)'; logEvent(okH?'ok':'bad','Return to Pedestal — '+(source||'VR')+': '+(okH?'the offset reference space was reset to home — you are back at the pedestal view.':'the offset space could not be reset in this session.')); showToast('Back at the pedestal','The home view is restored (offset space reset).', true); updateAgentReport(); return; }
     jumpFade();
     var wasInside=immersiveMode;
     if(circlingHologram) setCircling(false,'Return to Pedestal');
@@ -4586,7 +4592,8 @@
     }
   })();
   buildHotList();
-  logEvent('ok','TRIAL BUILD v4 — DIAGNOSTIC: this staging copy carries the beam diagnostic readout (DIAG lines in this log during a VR session), the orange controller test balls, a build sign standing in the room naming this build, and the COPY DIAG LOG button under the log. If you can read this line, the v4 build is the one that loaded — not a cached older copy.');
+  logEvent('ok','TRIAL BUILD v5 — DIAGNOSTIC: this staging copy carries the beam diagnostic readout (DIAG lines in this log during a VR session), the orange controller test balls, a build sign standing in the room naming this build, and the COPY DIAG LOG button under the log. If you can read this line, the v5 build is the one that loaded — not a cached older copy.');
+  logEvent('ok','What v5 changes (Dec 19, on Godfrey’s word): in VR, Turn, a viewpoint chip, Return to Pedestal, the HOME beacon and a controller squeeze now STOP the Circle-the-Hologram orbit — in v4 those VR paths returned before the stop line, so the orbit ran on (Dec 18 session log). The in-scene circle control reads ■ STOP CIRCLING while circling. Pause spin is renamed Pause turntable — it stills the hologram turntable only, never the orbit. A second COPY DIAG LOG button rides the pedestal bar beside Enter VR, and the session-end toast now asks for the paste. The standalone escape opens THIS staging build, not the live chamber.');
   logEvent('ok','Chamber loaded — '+ORDER.length+' holograms ready, starting on '+INFO[current].name+'. Every press from here is logged below. The room starts clean — the full in-scene control set waits behind the one small Controls beacon, and the amber HOME beacon and the cyan next-scene diamond are always showing. Copy: '+copyReportText());
   updateModeBadge();
   // the landing scene's footage plate starts the way the fire plate does
